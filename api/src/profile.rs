@@ -28,6 +28,7 @@ pub enum Layout {
     Featured,
     Cards,
     Pills,
+    Embed,
 }
 
 #[derive(Debug, Serialize)]
@@ -41,6 +42,30 @@ pub struct Link {
 
 pub fn find(username: &str) -> Option<&'static Profile> {
     (username == YUNUS_TURAN.username).then_some(&YUNUS_TURAN)
+}
+
+/// Whether `url` is an official embed URL of an allowed provider (https only).
+#[cfg_attr(not(test), expect(dead_code, reason = "only checked by tests for now"))]
+pub fn is_allowed_embed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    if rest.contains(['?', '#', '@', '\\']) {
+        return false;
+    }
+    let (host, path) = rest.find('/').map_or((rest, ""), |i| rest.split_at(i));
+    match host {
+        "www.youtube.com" | "www.youtube-nocookie.com" => path
+            .strip_prefix("/embed/")
+            .is_some_and(|id| !id.is_empty()),
+        "calendly.com" => path.len() > 1,
+        _ => {
+            path == "/embed"
+                && host
+                    .strip_suffix(".substack.com")
+                    .is_some_and(|name| !name.is_empty() && !name.contains('.'))
+        }
+    }
 }
 
 static YUNUS_TURAN: Profile = Profile {
@@ -78,6 +103,10 @@ pub mod sample {
             price_usd: None,
             url,
         }
+    }
+
+    const fn embed(id: &'static str, title: &'static str, url: &'static str) -> Link {
+        social(id, title, url)
     }
 
     pub static SAMPLE: Profile = Profile {
@@ -122,6 +151,28 @@ pub mod sample {
                 ],
             },
             Group {
+                id: "embeds",
+                title: "Watch and book",
+                layout: Layout::Embed,
+                links: &[
+                    embed(
+                        "embed-youtube",
+                        "Intro video",
+                        "https://www.youtube.com/embed/abc123",
+                    ),
+                    embed(
+                        "embed-substack",
+                        "Newsletter signup",
+                        "https://example.substack.com/embed",
+                    ),
+                    embed(
+                        "embed-calendly",
+                        "Book a call",
+                        "https://calendly.com/example/30min",
+                    ),
+                ],
+            },
+            Group {
                 id: "social",
                 title: "Find me online",
                 layout: Layout::Pills,
@@ -135,4 +186,40 @@ pub mod sample {
             },
         ],
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_embed_serializes_lowercase() {
+        assert_eq!(serde_json::to_value(Layout::Embed).unwrap(), "embed");
+    }
+
+    #[test]
+    fn c3_allowlist() {
+        for url in [
+            "https://www.youtube.com/embed/abc123",
+            "https://www.youtube-nocookie.com/embed/abc123",
+            "https://example.substack.com/embed",
+            "https://calendly.com/example/30min",
+        ] {
+            assert!(is_allowed_embed(url), "{url}");
+        }
+        for url in [
+            "http://www.youtube.com/embed/abc123",
+            "https://www.youtube.com/watch?v=abc123",
+            "https://www.youtube.com/embed/",
+            "https://evil.example/embed",
+            "https://youtube.com.evil.example/embed/x",
+            "https://substack.com/embed",
+            "https://example.substack.com/p/post",
+            "https://calendly.com/",
+            "javascript:alert(1)",
+            "mailto:a@example.com",
+        ] {
+            assert!(!is_allowed_embed(url), "{url}");
+        }
+    }
 }

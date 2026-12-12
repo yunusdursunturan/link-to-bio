@@ -79,7 +79,9 @@ test("W4 renders the 9 links in order with href and rel", async () => {
   expect(status).toBe(200);
 
   const links = await select(html, "section a");
-  const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
+  const expected = fixture.groups
+    .filter((group) => group.layout !== "embed")
+    .flatMap<{ url: string }>((group) => group.links);
   expect(expected).toHaveLength(9);
   expect(links.map((link) => link.attrs.href)).toEqual(
     expected.map((link) => link.url),
@@ -198,4 +200,55 @@ test("C7 ships no QR encoder to the browser", async () => {
 test("C11 not found has no share button", async () => {
   const { html } = await load(() => Response.json({ error: "x" }, { status: 404 }));
   expect(html).not.toContain("Share");
+});
+
+const embedGroup = fixture.groups.find((group) => group.layout === "embed");
+
+test("C8 renders one sandboxed iframe per embed, in order", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const frames = await select(html, "section iframe");
+  expect(frames).toHaveLength(3);
+  expect(frames.map((f) => f.attrs.src)).toEqual(embedGroup?.links.map((l) => l.url));
+  expect(frames.map((f) => f.attrs.title)).toEqual(embedGroup?.links.map((l) => l.title));
+  for (const { attrs } of frames) {
+    expect(attrs.loading).toBe("lazy");
+    expect(attrs.referrerpolicy).toBe("strict-origin-when-cross-origin");
+    expect(attrs.sandbox).toBe("allow-scripts allow-same-origin allow-popups allow-forms");
+    expect(attrs.allowfullscreen).toBeDefined();
+  }
+  expect(await select(html, "a iframe")).toEqual([]);
+});
+
+test("C9 group headings are in order", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const headings = await select(html, "section h2");
+  expect(headings.map((h) => h.text)).toEqual([
+    "Featured",
+    "Projects",
+    "Watch and book",
+    "Find me online",
+  ]);
+});
+
+test("C11 embeds that fail the allowlist render nothing", async () => {
+  const copy = structuredClone(fixture);
+  const urls = [
+    "https://evil.example/embed",
+    "http://www.youtube.com/embed/x",
+    "javascript:alert(1)",
+  ];
+  const group = copy.groups.find((g) => g.layout === "embed");
+  group?.links.forEach((link, i) => {
+    link.url = urls[i] ?? "";
+  });
+  const { status, html } = await load(() => Response.json(copy));
+  expect(status).toBe(200);
+  expect(await select(html, "iframe")).toEqual([]);
+  expect(await select(html, "section a")).toHaveLength(9);
+});
+
+test("C13 never uses set:html", async () => {
+  for (const file of new Glob("**/*").scanSync(`${webDir}src`)) {
+    expect(await Bun.file(`${webDir}src/${file}`).text()).not.toContain("set:html");
+  }
 });

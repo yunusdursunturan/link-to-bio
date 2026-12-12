@@ -50,7 +50,7 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::profile::sample::SAMPLE;
+    use crate::profile::{is_allowed_embed, sample::SAMPLE};
 
     async fn get_json(path: &str) -> (StatusCode, Value) {
         let request = Request::get(path).body(Body::empty()).unwrap();
@@ -90,7 +90,15 @@ mod tests {
             .iter()
             .map(|group| (group["id"].as_str().unwrap(), links(group).len()))
             .collect();
-        assert_eq!(summary, [("featured", 1), ("projects", 3), ("social", 5)]);
+        assert_eq!(
+            summary,
+            [
+                ("featured", 1),
+                ("projects", 3),
+                ("embeds", 3),
+                ("social", 5)
+            ]
+        );
     }
 
     #[tokio::test]
@@ -114,7 +122,7 @@ mod tests {
         let (_, real) = get_json("/api/profiles/yunus-turan").await;
         for profile in [real, sample()] {
             for group in groups(&profile) {
-                let is_offer = group["id"] != "social";
+                let is_offer = matches!(group["id"].as_str(), Some("featured" | "projects"));
                 for link in links(group) {
                     assert_eq!(link["description"].is_string(), is_offer, "{link}");
                     assert_eq!(link["price_usd"].is_u64(), is_offer, "{link}");
@@ -123,6 +131,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn c4_embed_links_pass_the_allowlist_and_have_no_offer_fields() {
+        let (_, real) = get_json("/api/profiles/yunus-turan").await;
+        let mut seen = 0;
+        for profile in [real, sample()] {
+            for group in groups(&profile) {
+                if group["layout"] != "embed" {
+                    continue;
+                }
+                for link in links(group) {
+                    seen += 1;
+                    assert!(is_allowed_embed(link["url"].as_str().unwrap()), "{link}");
+                    assert!(link["description"].is_null(), "{link}");
+                    assert!(link["price_usd"].is_null(), "{link}");
+                }
+            }
+        }
+        assert_eq!(seen, 3);
     }
 
     #[tokio::test]

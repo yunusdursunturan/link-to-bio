@@ -1,6 +1,7 @@
 ---
 import type { Group } from "../lib/api";
 import { formatPrice } from "../lib/price";
+import { isAllowedEmbed } from "../lib/embed";
 
 interface Props {
   group: Group;
@@ -8,8 +9,34 @@ interface Props {
 
 const { group } = Astro.props;
 const headingId = `group-${group.id}`;
+const embeds =
+  group.layout === "embed"
+    ? group.links.filter((link) => isAllowedEmbed(link.url))
+    : [];
 ---
 
+{
+  group.layout === "embed" ? (
+    embeds.length > 0 && (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId}>{group.title}</h2>
+        <ul role="list" class="embed">
+          {embeds.map((link) => (
+            <li data-provider={new URL(link.url).hostname.split(".").at(-2)}>
+              <iframe
+                src={link.url}
+                title={link.title}
+                loading="lazy"
+                referrerpolicy="strict-origin-when-cross-origin"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                allowfullscreen
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  ) : (
 <section aria-labelledby={headingId}>
   <h2 id={headingId}>{group.title}</h2>
   {/* Safari drops list semantics without the role when list-style is none. */}
@@ -30,6 +57,8 @@ const headingId = `group-${group.id}`;
     }
   </ul>
 </section>
+  )
+}
 
 <style>
   section {
@@ -51,8 +80,32 @@ const headingId = `group-${group.id}`;
     list-style: none;
   }
 
-  .featured {
+  .featured,
+  .embed {
     grid-template-columns: 1fr;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: var(--embed-height-fixed);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+  }
+
+  [data-provider="youtube"] iframe,
+  [data-provider="youtube-nocookie"] iframe {
+    height: auto;
+    aspect-ratio: var(--embed-video-ratio);
+  }
+
+  [data-provider="substack"] iframe {
+    height: var(--embed-height-substack);
+  }
+
+  [data-provider="calendly"] iframe {
+    height: var(--embed-height-calendly);
   }
 
   a {

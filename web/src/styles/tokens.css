@@ -54,6 +54,10 @@
   --page-width: 880px;
   --card-min: 20rem;
   --touch-target: 44px;
+  --embed-video-ratio: 16 / 9;
+  --embed-height-fixed: 20rem;
+  --embed-height-substack: 12.5rem;
+  --embed-height-calendly: 41.25rem;
 
   --hover-lift: translateY(-2px);
   --press-scale: scale(0.985);

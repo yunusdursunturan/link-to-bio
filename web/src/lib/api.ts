@@ -8,12 +8,24 @@ const linkSchema = z.object({
   url: z.url({ protocol: /^(https?|mailto)$/ }),
 });
 
-const groupSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  layout: z.enum(["featured", "cards", "pills"]),
-  links: z.array(linkSchema),
-});
+// Embed URLs are checked by the allowlist at render time, so one bad embed
+// skips itself instead of failing the whole page.
+const embedLinkSchema = linkSchema.extend({ url: z.string() });
+
+const groupSchema = z.discriminatedUnion("layout", [
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    layout: z.literal("embed"),
+    links: z.array(embedLinkSchema),
+  }),
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    layout: z.enum(["featured", "cards", "pills"]),
+    links: z.array(linkSchema),
+  }),
+]);
 
 const profileSchema = z.object({
   username: z.string(),
