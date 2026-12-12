@@ -1,0 +1,171 @@
+---
+import { buildShareLinks } from "../lib/share";
+import { qrSvg } from "../lib/qr";
+
+interface Props {
+  url: string;
+  name: string;
+}
+
+const { url, name } = Astro.props;
+const links = buildShareLinks(url, name);
+const external = { target: "_blank", rel: "noopener noreferrer" };
+// The SVG comes from the encoder and only holds numbers and the escaped label.
+const qr = qrSvg(url);
+---
+
+<div class="share-bar">
+  <button type="button" class="pill" data-share-open>Share</button>
+</div>
+
+<dialog id="share-dialog" aria-labelledby="share-heading" data-share-dialog>
+  <div class="head">
+    <h2 id="share-heading">Share</h2>
+    <button type="button" class="pill" data-share-close>Close</button>
+  </div>
+  <p class="url" data-share-url>{url}</p>
+  <button type="button" class="pill" data-share-copy>Copy link</button>
+  <p class="toast" aria-live="polite" data-share-toast></p>
+  <ul role="list" class="targets">
+    <li><a class="pill" href={links.x} {...external}>X</a></li>
+    <li><a class="pill" href={links.linkedin} {...external}>LinkedIn</a></li>
+    <li><a class="pill" href={links.whatsapp} {...external}>WhatsApp</a></li>
+    <li><a class="pill" href={links.email}>Email</a></li>
+  </ul>
+  <div class="qr" set:html={qr} />
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("[data-share-dialog]");
+  const opener = document.querySelector<HTMLButtonElement>("[data-share-open]");
+  const toast = document.querySelector<HTMLElement>("[data-share-toast]");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function say(message: string) {
+    if (!toast) return;
+    toast.textContent = message;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      toast.textContent = "";
+    }, 2000);
+  }
+
+  opener?.addEventListener("click", () => dialog?.showModal());
+  dialog?.querySelector("[data-share-close]")?.addEventListener("click", () => dialog.close());
+  // A click on the backdrop lands on the dialog element itself.
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog?.addEventListener("close", () => opener?.focus());
+  dialog?.querySelector("[data-share-copy]")?.addEventListener("click", async () => {
+    const url = dialog.querySelector("[data-share-url]")?.textContent ?? "";
+    try {
+      await navigator.clipboard.writeText(url);
+      say("Copied!");
+    } catch {
+      say("Couldn't copy");
+    }
+  });
+</script>
+
+<style>
+  .share-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    padding: var(--space-2) var(--space-5);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font: var(--text-body-md);
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      border-color var(--duration-fast) var(--ease-out-smooth),
+      background-color var(--duration-fast) var(--ease-out-smooth);
+  }
+
+  .pill:hover {
+    border-color: var(--border-accent);
+  }
+
+  .pill:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+  }
+
+  dialog {
+    width: min(calc(100% - 2 * var(--space-4)), var(--card-min));
+    margin: auto;
+    padding: var(--space-6);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  dialog[open] {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+  }
+
+  dialog::backdrop {
+    background: var(--bg-canvas);
+    opacity: 0.8;
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+
+  h2 {
+    font: var(--text-heading-sm);
+    letter-spacing: var(--text-heading-sm-tracking);
+  }
+
+  .url {
+    color: var(--text-muted);
+    font: var(--text-body-sm);
+    user-select: all;
+  }
+
+  .toast {
+    min-height: var(--space-6);
+    color: var(--text-accent);
+    font: var(--text-body-sm);
+  }
+
+  .targets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    list-style: none;
+  }
+
+  .qr {
+    width: 100%;
+    max-width: calc(var(--space-16) * 3);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  .qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+</style>
