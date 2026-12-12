@@ -100,7 +100,7 @@ test("renders prices and descriptions only where they exist", async () => {
 
 test("sets the title and meta description and ships no JavaScript", async () => {
   const { html } = await load(() => Response.json(fixture));
-  expect((await select(html, "title"))[0]?.text).toBe("Param Harrison | Links");
+  expect((await select(html, "title"))[0]?.text).toBe("Yunus Turan | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
   expect(await select(html, "script")).toEqual([]);

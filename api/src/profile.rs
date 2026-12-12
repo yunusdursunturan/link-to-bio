@@ -67,7 +67,7 @@ const fn social(id: &'static str, title: &'static str, url: &'static str) -> Lin
 
 static LEARNWITHPARAM: Profile = Profile {
     username: "learnwithparam",
-    name: "Param Harrison",
+    name: "Yunus Turan",
     bio: "Founder at KaaS.team, engineering leader and Agentic AI educator.",
     groups: &[
         Group {
