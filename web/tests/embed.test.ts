@@ -22,6 +22,8 @@ test("C7 allowlist rejects everything else", () => {
     "https://substack.com/embed",
     "https://example.substack.com/p/post",
     "https://calendly.com/",
+    "https://x:1.substack.com/embed",
+    "https://a b.substack.com/embed",
     "javascript:alert(1)",
     "mailto:a@example.com",
   ]) {

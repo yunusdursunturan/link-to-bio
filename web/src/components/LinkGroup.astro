@@ -1,7 +1,7 @@
 ---
 import type { Group } from "../lib/api";
 import { formatPrice } from "../lib/price";
-import { isAllowedEmbed } from "../lib/embed";
+import { embedProvider } from "../lib/embed";
 
 interface Props {
   group: Group;
@@ -11,7 +11,10 @@ const { group } = Astro.props;
 const headingId = `group-${group.id}`;
 const embeds =
   group.layout === "embed"
-    ? group.links.filter((link) => isAllowedEmbed(link.url))
+    ? group.links.flatMap((link) => {
+        const provider = embedProvider(link.url);
+        return provider ? [{ link, provider }] : [];
+      })
     : [];
 ---
 
@@ -21,8 +24,8 @@ const embeds =
       <section aria-labelledby={headingId}>
         <h2 id={headingId}>{group.title}</h2>
         <ul role="list" class="embed">
-          {embeds.map((link) => (
-            <li data-provider={new URL(link.url).hostname.split(".").at(-2)}>
+          {embeds.map(({ link, provider }) => (
+            <li data-provider={provider}>
               <iframe
                 src={link.url}
                 title={link.title}
@@ -94,8 +97,7 @@ const embeds =
     background: var(--bg-surface);
   }
 
-  [data-provider="youtube"] iframe,
-  [data-provider="youtube-nocookie"] iframe {
+  [data-provider="youtube"] iframe {
     height: auto;
     aspect-ratio: var(--embed-video-ratio);
   }

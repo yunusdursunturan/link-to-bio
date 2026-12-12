@@ -203,13 +203,14 @@ test("C11 not found has no share button", async () => {
 });
 
 const embedGroup = fixture.groups.find((group) => group.layout === "embed");
+if (!embedGroup) throw new Error("no embed group in the fixture");
 
 test("C8 renders one sandboxed iframe per embed, in order", async () => {
   const { html } = await load(() => Response.json(fixture));
   const frames = await select(html, "section iframe");
   expect(frames).toHaveLength(3);
-  expect(frames.map((f) => f.attrs.src)).toEqual(embedGroup?.links.map((l) => l.url));
-  expect(frames.map((f) => f.attrs.title)).toEqual(embedGroup?.links.map((l) => l.title));
+  expect(frames.map((f) => f.attrs.src)).toEqual(embedGroup.links.map((l) => l.url));
+  expect(frames.map((f) => f.attrs.title)).toEqual(embedGroup.links.map((l) => l.title));
   for (const { attrs } of frames) {
     expect(attrs.loading).toBe("lazy");
     expect(attrs.referrerpolicy).toBe("strict-origin-when-cross-origin");
@@ -238,7 +239,8 @@ test("C11 embeds that fail the allowlist render nothing", async () => {
     "javascript:alert(1)",
   ];
   const group = copy.groups.find((g) => g.layout === "embed");
-  group?.links.forEach((link, i) => {
+  if (!group) throw new Error("no embed group in the fixture");
+  group.links.forEach((link, i) => {
     link.url = urls[i] ?? "";
   });
   const { status, html } = await load(() => Response.json(copy));

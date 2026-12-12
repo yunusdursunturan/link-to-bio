@@ -8,6 +8,7 @@ const linkSchema = z.object({
   url: z.url({ protocol: /^(https?|mailto)$/ }),
 });
 
+// Any consumer of embed URLs must filter them through `isAllowedEmbed`.
 // Embed URLs are checked by the allowlist at render time, so one bad embed
 // skips itself instead of failing the whole page.
 const embedLinkSchema = linkSchema.extend({ url: z.string() });

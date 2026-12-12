@@ -44,6 +44,16 @@ pub fn find(username: &str) -> Option<&'static Profile> {
     (username == YUNUS_TURAN.username).then_some(&YUNUS_TURAN)
 }
 
+/// One lowercase DNS label: letters, digits and inner hyphens.
+fn is_dns_label(name: &str) -> bool {
+    !name.starts_with('-')
+        && !name.ends_with('-')
+        && !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 /// Whether `url` is an official embed URL of an allowed provider (https only).
 #[cfg_attr(not(test), expect(dead_code, reason = "only checked by tests for now"))]
 pub fn is_allowed_embed(url: &str) -> bool {
@@ -63,7 +73,7 @@ pub fn is_allowed_embed(url: &str) -> bool {
             path == "/embed"
                 && host
                     .strip_suffix(".substack.com")
-                    .is_some_and(|name| !name.is_empty() && !name.contains('.'))
+                    .is_some_and(is_dns_label)
         }
     }
 }
@@ -106,6 +116,7 @@ pub mod sample {
     }
 
     const fn embed(id: &'static str, title: &'static str, url: &'static str) -> Link {
+        // Embeds carry no description or price, like social links.
         social(id, title, url)
     }
 
@@ -216,6 +227,8 @@ mod tests {
             "https://substack.com/embed",
             "https://example.substack.com/p/post",
             "https://calendly.com/",
+            "https://x:1.substack.com/embed",
+            "https://a b.substack.com/embed",
             "javascript:alert(1)",
             "mailto:a@example.com",
         ] {
