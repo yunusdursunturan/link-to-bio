@@ -1,0 +1,12 @@
+{
+  "username": "example",
+  "link_id": "project-1",
+  "referrer": "https://t.co/abc",
+  "utm": {
+    "source": "x",
+    "medium": "social",
+    "campaign": "launch",
+    "term": null,
+    "content": null
+  }
+}

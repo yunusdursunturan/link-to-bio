@@ -2,7 +2,7 @@
 import ShareModal from "../components/ShareModal.astro";
 import LinkGroup from "../components/LinkGroup.astro";
 import Page from "../layouts/Page.astro";
-import { getProfile } from "../lib/api";
+import { clickEndpoint, getProfile } from "../lib/api";
 
 const result = await getProfile(Astro.params.username ?? "");
 
@@ -23,9 +23,11 @@ const profileUrl =
       <ShareModal url={profileUrl} name={result.profile.name} />
       <h1>{result.profile.name}</h1>
       <p class="bio">{result.profile.bio}</p>
-      {result.profile.groups
-        .filter((group) => group.links.length > 0)
-        .map((group) => <LinkGroup group={group} />)}
+      <div data-click-endpoint={clickEndpoint()} data-username={result.profile.username}>
+        {result.profile.groups
+          .filter((group) => group.links.length > 0)
+          .map((group) => <LinkGroup group={group} />)}
+      </div>
     </Page>
   )
 }
@@ -43,6 +45,30 @@ const profileUrl =
     </Page>
   )
 }
+
+<script>
+  import { buildClickBody } from "../lib/click";
+
+  const root = document.querySelector<HTMLElement>("[data-click-endpoint]");
+
+  // Never prevents default, so navigation is unchanged and links work without JS.
+  function track(event: MouseEvent) {
+    const anchor = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[data-link-id]");
+    if (!root?.dataset.clickEndpoint || !anchor?.dataset.linkId) return;
+    if (event.type === "auxclick" && event.button !== 1) return;
+    const body = buildClickBody(
+      root.dataset.username ?? "",
+      anchor.dataset.linkId,
+      document.referrer,
+      location.search,
+    );
+    const endpoint = new URL(root.dataset.clickEndpoint);
+    navigator.sendBeacon(endpoint, new Blob([JSON.stringify(body)], { type: "text/plain" }));
+  }
+
+  root?.addEventListener("click", track);
+  root?.addEventListener("auxclick", track);
+</script>
 
 <style>
   .bio {

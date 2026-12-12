@@ -40,6 +40,10 @@ pub struct Link {
 }
 
 pub fn find(username: &str) -> Option<&'static Profile> {
+    #[cfg(test)]
+    if username == sample::SAMPLE.username {
+        return Some(&sample::SAMPLE);
+    }
     (username == YUNUS_TURAN.username).then_some(&YUNUS_TURAN)
 }
 
