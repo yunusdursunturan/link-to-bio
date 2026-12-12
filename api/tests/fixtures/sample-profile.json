@@ -46,6 +46,34 @@
       ]
     },
     {
+      "id": "embeds",
+      "title": "Watch and book",
+      "layout": "embed",
+      "links": [
+        {
+          "id": "embed-youtube",
+          "title": "Intro video",
+          "description": null,
+          "price_usd": null,
+          "url": "https://www.youtube.com/embed/abc123"
+        },
+        {
+          "id": "embed-substack",
+          "title": "Newsletter signup",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.substack.com/embed"
+        },
+        {
+          "id": "embed-calendly",
+          "title": "Book a call",
+          "description": null,
+          "price_usd": null,
+          "url": "https://calendly.com/example/30min"
+        }
+      ]
+    },
+    {
       "id": "social",
       "title": "Find me online",
       "layout": "pills",

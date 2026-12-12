@@ -143,6 +143,10 @@ Layout is intrinsic, so components need no breakpoints.
   --page-width: 880px;     /* max content width */
   --card-min: 20rem;       /* minimum card width in the auto-fill grid */
   --touch-target: 44px;    /* minimum height of a tappable pill */
+  --embed-video-ratio: 16 / 9;       /* YouTube embed aspect ratio */
+  --embed-height-fixed: 20rem;       /* fallback embed height */
+  --embed-height-substack: 12.5rem;  /* Substack embed height */
+  --embed-height-calendly: 41.25rem; /* Calendly embed height */
 }
 ```
 
@@ -161,6 +165,7 @@ Layout is intrinsic, so components need no breakpoints.
 | Link card | `--bg-surface`, 1px `--border-subtle` | title `--text-primary` `--text-heading-sm`; description `--text-muted` `--text-body-sm`; price `--text-accent` `--text-label` | `--radius-lg`, `--space-5` padding |
 | Featured card | `--bg-accent-soft`, 1px `--border-accent` | title `--text-display-lg` | `--radius-lg`, `--space-6` padding |
 | Social pill | `--bg-surface`, 1px `--border-subtle` | `--text-primary`, `--text-body-md` | `--radius-pill`, at least `--touch-target` tall |
+| Embed | `--bg-surface`, 1px `--border-subtle` | provider content in a sandboxed `iframe`; title is the accessible name | `--radius-md`, full width; YouTube `--embed-video-ratio`, Substack and Calendly fixed heights |
 | Avatar (added by the personalization spec) | | | circle, 96px on mobile, 120px on desktop, 2px `--border-accent` ring, `alt` text required |
 
 - The whole card is one link. The title wraps and is never cut off. The price stays on one line, top right.

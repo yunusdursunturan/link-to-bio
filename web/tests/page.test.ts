@@ -80,7 +80,9 @@ test("W4 renders the 9 links in order with href and rel", async () => {
   expect(status).toBe(200);
 
   const links = await select(html, "section a");
-  const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
+  const expected = fixture.groups
+    .filter((group) => group.layout !== "embed")
+    .flatMap<{ url: string }>((group) => group.links);
   expect(expected).toHaveLength(9);
   expect(links.map((link) => link.attrs.href)).toEqual(
     expected.map((link) => link.url),
@@ -121,6 +123,7 @@ test("does not render a group with no links", async () => {
   const headings = await select(html, "section h2");
   expect(headings.map((heading) => heading.text)).toEqual([
     "Featured",
+    "Watch and book",
     "Find me online",
   ]);
 });
@@ -201,10 +204,65 @@ test("C11 not found has no share button", async () => {
   expect(html).not.toContain("Share");
 });
 
+const embedGroup = fixture.groups.find((group) => group.layout === "embed");
+if (!embedGroup) throw new Error("no embed group in the fixture");
+
+test("C8 renders one sandboxed iframe per embed, in order", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const frames = await select(html, "section iframe");
+  expect(frames).toHaveLength(3);
+  expect(frames.map((f) => f.attrs.src)).toEqual(embedGroup.links.map((l) => l.url));
+  expect(frames.map((f) => f.attrs.title)).toEqual(embedGroup.links.map((l) => l.title));
+  for (const { attrs } of frames) {
+    expect(attrs.loading).toBe("lazy");
+    expect(attrs.referrerpolicy).toBe("strict-origin-when-cross-origin");
+    expect(attrs.sandbox).toBe("allow-scripts allow-same-origin allow-popups allow-forms");
+    expect(attrs.allowfullscreen).toBeDefined();
+  }
+  expect(await select(html, "a iframe")).toEqual([]);
+});
+
+test("C9 group headings are in order", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const headings = await select(html, "section h2");
+  expect(headings.map((h) => h.text)).toEqual([
+    "Featured",
+    "Projects",
+    "Watch and book",
+    "Find me online",
+  ]);
+});
+
+test("C11 embeds that fail the allowlist render nothing", async () => {
+  const copy = structuredClone(fixture);
+  const urls = [
+    "https://evil.example/embed",
+    "http://www.youtube.com/embed/x",
+    "javascript:alert(1)",
+  ];
+  const group = copy.groups.find((g) => g.layout === "embed");
+  if (!group) throw new Error("no embed group in the fixture");
+  group.links.forEach((link, i) => {
+    link.url = urls[i] ?? "";
+  });
+  const { status, html } = await load(() => Response.json(copy));
+  expect(status).toBe(200);
+  expect(await select(html, "iframe")).toEqual([]);
+  expect(await select(html, "section a")).toHaveLength(9);
+});
+
+test("C13 never uses set:html", async () => {
+  for (const file of new Glob("**/*").scanSync(`${webDir}src`)) {
+    expect(await Bun.file(`${webDir}src/${file}`).text()).not.toContain("set:html");
+  }
+});
+
 test("C17 every link anchor has its link id and the page names the click endpoint", async () => {
   const { html } = await load(() => Response.json(fixture));
   const anchors = await select(html, "section a");
-  const expected = fixture.groups.flatMap<{ id: string; url: string }>((group) => group.links);
+  const expected = fixture.groups
+    .filter((group) => group.layout !== "embed")
+    .flatMap<{ id: string; url: string }>((group) => group.links);
   expect(anchors.map((a) => a.attrs["data-link-id"])).toEqual(expected.map((link) => link.id));
   for (const { attrs } of anchors) {
     expect(attrs.rel).toBe("noopener noreferrer nofollow ugc");
@@ -255,7 +313,7 @@ test("C19 stats page shows empty, not found and unavailable states", async () =>
   expect(none.html).toContain("No clicks yet.");
   expect(none.html).toContain("No data yet.");
   expect(await select(none.html, "table")).toHaveLength(1);
-  expect(await select(none.html, "tbody tr")).toHaveLength(9);
+  expect(await select(none.html, "tbody tr")).toHaveLength(12);
 
   const missing = await loadStats(
     () => Response.json({ error: "profile_not_found" }, { status: 404 }),
