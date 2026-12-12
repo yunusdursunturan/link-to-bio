@@ -98,8 +98,9 @@ body { background: var(--bg-canvas); color: var(--text-primary); font: var(--tex
 main { padding: var(--space-8) var(--space-4); }
 h1 { font: var(--text-display-lg); letter-spacing: var(--text-display-lg-tracking); }
 #status { margin: var(--space-3) 0 var(--space-6); color: var(--text-muted); font: var(--text-body-sm); min-height: 1.5rem; }
+#summary { margin: 0 0 var(--space-4); font: var(--text-label); letter-spacing: var(--text-label-tracking); color: var(--text-accent); min-height: 1.2rem; }
 #status.warn { color: var(--text-accent); font-weight: 700; }
-.board { display: grid; grid-template-columns: repeat(7, minmax(11rem, 1fr)); gap: var(--space-4); overflow-x: auto; padding-bottom: var(--space-4); }
+.board { display: grid; grid-template-columns: repeat(8, minmax(11rem, 1fr)); gap: var(--space-4); overflow-x: auto; padding-bottom: var(--space-4); }
 .board:focus-visible, button:focus-visible, a:focus-visible, dialog:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
 .column h2 { display: flex; justify-content: space-between; margin-bottom: var(--space-3); color: var(--text-accent); font: var(--text-label); letter-spacing: var(--text-label-tracking); text-transform: uppercase; }
 .column ul { display: grid; gap: var(--space-3); list-style: none; align-content: start; }
@@ -107,6 +108,14 @@ h1 { font: var(--text-display-lg); letter-spacing: var(--text-display-lg-trackin
 .card:hover { border-color: var(--border-accent); }
 .card .open { all: unset; cursor: pointer; font: var(--text-heading-sm); font-family: var(--font-mono); }
 .card .open:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.card .title { font: var(--text-body-md); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .progress { display: grid; gap: var(--space-1); }
+.card .progress span, .card .ago { color: var(--text-muted); font: var(--text-label); }
+progress { width: 100%; height: var(--space-2); accent-color: var(--text-accent); }
+.card.needs-human progress { accent-color: var(--bg-canvas); }
+.card .roundno { font: var(--text-label); color: var(--text-muted); }
+.card.needs-human .roundno { color: var(--bg-canvas); }
+.card.needs-human .progress span, .card.needs-human .ago { color: var(--bg-canvas); }
 .card .reason { font: var(--text-body-sm); }
 .card a { color: var(--text-accent); font: var(--text-body-sm); }
 .meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
@@ -128,6 +137,12 @@ dialog::backdrop { background: var(--text-primary); opacity: 0.6; }
 dialog header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
 dialog h3 { font: var(--text-heading-sm); font-family: var(--font-mono); }
 dialog .file h4 { margin: var(--space-4) 0 var(--space-2); color: var(--text-accent); font: var(--text-label); letter-spacing: var(--text-label-tracking); }
+dialog .summary { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); border-bottom: var(--border-width) solid var(--border-subtle); }
+dialog .summary dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); font: var(--text-body-sm); }
+dialog .summary dt { color: var(--text-muted); font: var(--text-label); }
+dialog .summary a { color: var(--text-accent); }
+dialog .summary h4 { color: var(--text-accent); font: var(--text-label); letter-spacing: var(--text-label-tracking); text-transform: uppercase; }
+dialog .timeline { padding-left: var(--space-6); font: var(--text-body-sm); }
 dialog pre { padding: var(--space-3); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-canvas); font: var(--text-body-sm); font-family: var(--font-mono); white-space: pre-wrap; }
 dialog button { padding: var(--space-2) var(--space-4); border: var(--border-width) solid var(--border-accent); border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-primary); font: var(--text-body-md); cursor: pointer; min-height: var(--touch-target); }
 @media (prefers-reduced-motion: no-preference) { .card { transition: border-color var(--duration-fast) var(--ease-out-smooth); } }
@@ -136,16 +151,43 @@ dialog button { padding: var(--space-2) var(--space-4); border: var(--border-wid
 <body>
 <main>
   <h1>Software factory</h1>
+  <p id="summary"></p>
   <p id="status" role="status"></p>
   <div id="board" class="board" role="region" aria-label="Jobs by stage" tabindex="0"></div>
   <dialog id="panel" aria-labelledby="panel-title">
     <header><h3 id="panel-title"></h3><button id="close" type="button">Close</button></header>
+    <div id="summary-block"></div>
     <div id="files"></div>
   </dialog>
 </main>
 <script>
 "use strict";
-const STAGES = ["spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+// pure:start
+const STAGES = ["queued", "spec", "build", "review", "approver", "merged", "pr-open", "needs-human"];
+const ACTIVE = ["spec", "build", "review", "approver"];
+const DEFAULT_PARALLEL = 2;
+function stageProgress(stage) {
+  const max = 5;
+  const at = STAGES.indexOf(stage);
+  return { value: at < 0 ? 0 : Math.min(at + 1, max), max };
+}
+function summaryLine(data) {
+  const jobs = data && Array.isArray(data.jobs) ? data.jobs : [];
+  const limit = data && Number.isInteger(data.max_parallel) && data.max_parallel > 0 ? data.max_parallel : DEFAULT_PARALLEL;
+  const running = jobs.filter((job) => ACTIVE.includes(job.stage)).length;
+  const queued = jobs.filter((job) => job.stage === "queued").length;
+  return "Running " + running + " of " + limit + " \u00b7 " + queued + " queued";
+}
+function relativeTime(iso, now) {
+  const then = Date.parse(iso);
+  if (typeof iso !== "string" || Number.isNaN(then)) return "";
+  const seconds = Math.max(0, Math.round((now - then) / 1000));
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return Math.floor(seconds / 60) + " min ago";
+  if (seconds < 86400) return Math.floor(seconds / 3600) + " h ago";
+  return Math.floor(seconds / 86400) + " d ago";
+}
+// pure:end
 const REVIEWERS = [["security", "Security"], ["ux", "UX"], ["ui", "UI"], ["code", "Code"]];
 const ID = /^[0-9]{3}-[a-z0-9-]{1,40}$/;
 const RISK = { low: "low", medium: "med", high: "high" };
@@ -191,6 +233,10 @@ function roundRow(job, round, states) {
   return row;
 }
 
+function rounds(job) {
+  return Math.min(Math.max(Number.isInteger(job.round) ? job.round : 0, 0), 2);
+}
+
 function card(job) {
   const item = el("li");
   const article = el("article", "card" + (job.stage === "needs-human" ? " needs-human" : ""));
@@ -201,14 +247,30 @@ function card(job) {
   article.addEventListener("click", (event) => { if (!event.target.closest("a")) showJob(job); });
   const meta = el("div", "meta");
   if (RISK[job.risk]) meta.append(el("span", "badge " + RISK[job.risk], RISK[job.risk]));
-  article.append(open, meta);
+  article.append(open);
+  if (typeof job.title === "string" && job.title) { const t = el("p", "title", job.title); t.title = job.title; article.append(t); }
+  if (rounds(job) >= 1) meta.append(el("span", "roundno", "Round " + rounds(job) + " of 2"));
+  article.append(meta);
+  if (STAGES.includes(job.stage)) {
+    const p = stageProgress(job.stage);
+    const wrap = el("div", "progress");
+    const bar = document.createElement("progress");
+    bar.max = p.max;
+    bar.value = p.value;
+    const label = "Stage " + p.value + " of " + p.max + ": " + job.stage;
+    bar.setAttribute("aria-label", label);
+    wrap.append(bar, el("span", "", job.stage));
+    article.append(wrap);
+  }
+  const ago = relativeTime(job.updated_at, Date.now());
+  if (ago) article.append(el("p", "ago", ago));
   if (typeof job.pr_url === "string" && job.pr_url.startsWith("https://")) {
     const link = el("a", "", "Pull request");
     link.href = job.pr_url;
     link.rel = "noopener noreferrer";
     article.append(link);
   }
-  for (let round = 1; round <= (job.round || 0); round++) {
+  for (let round = 1; round <= rounds(job); round++) {
     if (round === job.round) { article.append(roundRow(job, round, job.reviews || {})); continue; }
     const states = {};
     for (const [name] of REVIEWERS) states[name] = verdicts.get(job.id + "/" + round + "/" + name) || "PENDING";
@@ -242,6 +304,10 @@ function render(force) {
   if (focused) { const again = boardEl.querySelector('[data-job="' + focused + '"]'); if (again) again.focus(); }
 }
 
+function setSummary() {
+  document.getElementById("summary").textContent = summaryLine(board);
+}
+
 function setStatus() {
   const empty = board.jobs.length === 0;
   statusEl.className = disconnected ? "warn" : "";
@@ -255,12 +321,47 @@ async function poll() {
     else if (!response.ok) { throw new Error("bad status"); }
     else {
       const data = JSON.parse(await response.text());
-      board = { jobs: Array.isArray(data.jobs) ? data.jobs.filter((job) => job && typeof job.id === "string") : [] };
+      board = { max_parallel: data.max_parallel, jobs: Array.isArray(data.jobs) ? data.jobs.filter((job) => job && typeof job.id === "string") : [] };
     }
     disconnected = false;
   } catch { disconnected = true; }
   setStatus();
+  setSummary();
   render(false);
+}
+
+function buildSummary(job) {
+  const block = document.getElementById("summary-block");
+  block.replaceChildren();
+  const box = el("section", "summary");
+  const list = el("dl");
+  const rows = [["Title", job.title], ["Risk", job.risk], ["Branch", job.branch], ["Stage", job.stage], ["Round", rounds(job) >= 1 ? "Round " + rounds(job) + " of 2" : null]];
+  for (const [name, value] of rows) if (typeof value === "string" && value) list.append(el("dt", "", name), el("dd", "", value));
+  if (typeof job.pr_url === "string" && job.pr_url.startsWith("https://")) {
+    const link = el("a", "", "Pull request");
+    link.href = job.pr_url;
+    link.rel = "noopener noreferrer";
+    const dd = el("dd");
+    dd.append(link);
+    list.append(el("dt", "", "PR"), dd);
+  }
+  box.append(list);
+  if (Array.isArray(job.history) && job.history.length) {
+    box.append(el("h4", "", "Stage timeline"));
+    const ol = el("ol", "timeline");
+    for (const entry of job.history) {
+      if (!entry || typeof entry.stage !== "string") continue;
+      const when = new Date(entry.at);
+      ol.append(el("li", "", entry.stage + (Number.isNaN(when.getTime()) ? "" : " \u00b7 " + when.toLocaleString())));
+    }
+    box.append(ol);
+  }
+  for (let round = 1; round <= rounds(job); round++) {
+    const states = {};
+    for (const [name] of REVIEWERS) states[name] = round === job.round ? (job.reviews || {})[name] : verdicts.get(job.id + "/" + round + "/" + name);
+    box.append(roundRow(job, round, states));
+  }
+  block.append(box);
 }
 
 async function showJob(job) {
@@ -268,8 +369,9 @@ async function showJob(job) {
   document.getElementById("panel-title").textContent = job.id;
   const files = document.getElementById("files");
   files.replaceChildren();
+  buildSummary(job);
   const names = ["spec.md", "build.md"];
-  for (let round = 1; round <= (job.round || 0); round++) {
+  for (let round = 1; round <= rounds(job); round++) {
     for (const [name] of REVIEWERS) names.push("round-" + round + "/review-" + name + ".md");
     names.push("round-" + round + "/rework.md");
   }

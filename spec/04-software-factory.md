@@ -8,7 +8,7 @@ Status: approved on 2026-12-12 and built; loop checks L1 to L10 not yet run (see
 
 In: the `/factory` skill, seven agents, a job board, a dashboard, a backlog, and a test that keeps them consistent.
 
-Out: running two jobs at once, hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
+Out: running jobs across sessions or machines, hosted CI, notifications, resuming a half-finished job in a new session, cost tracking.
 
 A viewer should understand the whole factory in a few minutes. If a file needs more explaining than this spec gives it, make the file simpler.
 
@@ -111,9 +111,11 @@ factory/
 
 ```json
 {
+  "max_parallel": 2,
   "jobs": [
     {
       "id": "003-rate-limiting",
+      "title": "Add rate limiting to the API",
       "branch": "factory/003-rate-limiting",
       "builder": "a1b2c3d4",
       "risk": "low",
@@ -121,7 +123,12 @@ factory/
       "round": 1,
       "pr_url": null,
       "reason": null,
-      "reviews": { "security": "PASS", "ux": "PASS", "ui": "PASS", "code": "PASS" }
+      "reviews": { "security": "PASS", "ux": "PASS", "ui": "PASS", "code": "PASS" },
+      "updated_at": "2026-01-01T10:20:00Z",
+      "history": [
+        { "stage": "queued", "at": "2026-01-01T10:00:00Z" },
+        { "stage": "merged", "at": "2026-01-01T10:20:00Z" }
+      ]
     }
   ]
 }
@@ -129,19 +136,23 @@ factory/
 
 | Field | Values |
 | --- | --- |
+| `max_parallel` (top level) | positive integer, default `2`: the most jobs in `spec`, `build`, `review` or `approver` at once |
+| `title` | the feature text, one line |
+| `updated_at` | ISO 8601 UTC, set on every write that changes the job |
+| `history` | `{ "stage", "at" }` entries, one added each time the job enters a stage; the first is `queued` |
 | `builder` | agent ID to resume, or `null` before the builder starts |
 | `risk` | `low`, `medium`, `high`, or `null` until the spec exists |
-| `stage` | `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human` |
+| `stage` | `queued`, `spec`, `build`, `review`, `approver`, `merged`, `pr-open`, `needs-human` |
 | `round` | `0` before the first review, then the current round |
 | `pr_url` | the PR link, or `null` |
 | `reason` | one line when the stage is `needs-human`, else `null` |
 | `reviews` | per reviewer: `PENDING`, `PASS` or `CHANGES`. Reset to `PENDING` each round. |
 
-Only the orchestrator writes this file. It writes a temporary file and renames it, so the dashboard never reads half a file. If the file is missing, it starts as `{ "jobs": [] }`.
+Only the orchestrator writes this file. It writes a temporary file and renames it, so the dashboard never reads half a file. If the file is missing, it starts as `{ "max_parallel": 2, "jobs": [] }`. Jobs wait in `queued` until a slot is free; a scheduler starts the lowest id first. Merges run one job at a time, and each re-runs the gate against the latest `main`.
 
 ### `factory/backlog.md`
 
-A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next` takes the first unchecked line. It is checked off with the job id when the job **starts**, so a stuck job is not picked up twice: `- [x] Add a favicon (004-favicon)`.
+A title and a checklist, one feature per line: `- [ ] Add a favicon`. `/factory next` takes the first unchecked line. `/factory next` queues every unchecked line, and checks each off with its job id when it is **queued**, so no item is queued twice: `- [x] Add a favicon (004-favicon)`.
 
 ## Agents
 
@@ -277,8 +288,9 @@ disable-model-invocation: true
 
 | Command | Does |
 | --- | --- |
-| `/factory <feature>` | Runs a new job through the loop |
-| `/factory next` | Runs the first unchecked item in `backlog.md`, or says the backlog is empty |
+| `/factory <feature>` | Adds a new job at `queued`, then runs the scheduler |
+| `/factory next` | Queues every unchecked item in `backlog.md` (up to free slots plus `max_parallel`), or says the backlog is empty |
+| `/factory queue` | Prints queued jobs in order and active jobs with stage and round. Changes nothing |
 | `/factory approve <job-id>` | Merges a `needs-human` or `pr-open` job into `main` and pushes |
 | `/factory rework <job-id> <note>` | Sends a `needs-human` or `pr-open` job back to the builder |
 
@@ -335,7 +347,7 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```text
   Software factory
 
-  spec   build   review         approver   merged   pr-open   needs-human
+  queued   spec   build   review   approver   merged   pr-open   needs-human
                  +------------+                                +------------+
                  | 004-favicon|                                | 005-login  |
                  | low        |                                | high       |
@@ -344,7 +356,9 @@ One HTML file with inline CSS and JavaScript, and no external requests beyond it
 ```
 
 - It polls `board.json` every 2 seconds without caching, and moves each card to the column for its stage.
-- A card shows the job id, a `low`, `med` or `high` badge, and its PR link if there is one.
+- A summary line shows `Running N of max_parallel · M queued`.
+- A card shows the job id, the title (two lines), a `low`, `med` or `high` badge, `Round N of 2`, a `<progress>` bar (max 5, one step per active stage), the time since `updated_at`, and its PR link if there is one.
+- The panel starts with a summary block: title, risk, branch, stage, round, PR link, a stage timeline from `history`, and the review chips.
 - Each round has a row of four chips: Security, UX, UI and Code. The current round comes from the board. Earlier rounds come from the first line of each review file.
 - `needs-human` cards stand out and show the exact reason.
 - Clicking a card, or pressing Enter on it, opens a panel with the job's markdown files. They show as plain text, inserted with `textContent`, so a job file can never run as HTML.
@@ -389,7 +403,7 @@ The request left these open or in conflict. Change them here before building.
 
 ### Dashboard (by hand, with a sample board)
 
-- [ ] D1. One job in each of the seven stages appears in the right column with the right badge.
+- [ ] D1. One job in each of the eight stages appears in the right column with the right badge.
 - [ ] D2. Editing `board.json` moves a card and fills a chip within 3 seconds, with no reload.
 - [ ] D3. A two-round job shows two rows of chips, and round 1 keeps its `CHANGES`.
 - [ ] D4. A job file containing `<script>` and `<img onerror>` shows as text and runs nothing.
