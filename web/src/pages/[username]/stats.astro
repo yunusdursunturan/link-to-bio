@@ -1,0 +1,111 @@
+---
+import Page from "../../layouts/Page.astro";
+import StatsTable from "../../components/StatsTable.astro";
+import { getAnalytics, getProfile, type Analytics } from "../../lib/api";
+
+const username = Astro.params.username ?? "";
+const [profile, stats] = await Promise.all([getProfile(username), getAnalytics(username)]);
+
+if (profile.state === "not_found" || stats.state === "not_found") {
+  Astro.response.status = 404;
+} else if (profile.state === "unavailable" || stats.state === "unavailable") {
+  Astro.response.status = 503;
+  console.error("Stats request failed:", profile.state === "unavailable" ? profile.cause : stats.state === "unavailable" ? stats.cause : "");
+}
+
+const counts = (list: Analytics["referrers"], empty: string) =>
+  list.map((item) => [item.value ?? empty, item.clicks]);
+---
+
+{
+  profile.state === "ok" && stats.state === "ok" && (
+    <Page title={`${profile.profile.name} | Stats`}>
+      <h1>{profile.profile.name} | Stats</h1>
+      <dl class="summary">
+        <div>
+          <dt>Total clicks</dt>
+          <dd>{stats.analytics.total_clicks}</dd>
+        </div>
+        <div>
+          <dt>Unique visitors</dt>
+          <dd>{stats.analytics.unique_visitors}</dd>
+        </div>
+      </dl>
+      {stats.analytics.total_clicks === 0 && <p class="none">No clicks yet.</p>}
+      <StatsTable
+        caption="Links"
+        columns={["Link", "Clicks", "Unique visitors"]}
+        rows={stats.analytics.links.map((link) => [link.title, link.clicks, link.unique_visitors])}
+      />
+      <StatsTable
+        caption="Referrers"
+        columns={["Referrer", "Clicks"]}
+        rows={counts(stats.analytics.referrers, "Direct")}
+      />
+      <StatsTable
+        caption="Sources"
+        columns={["Source", "Clicks"]}
+        rows={counts(stats.analytics.utm_sources, "None")}
+      />
+      <StatsTable
+        caption="Mediums"
+        columns={["Medium", "Clicks"]}
+        rows={counts(stats.analytics.utm_mediums, "None")}
+      />
+      <StatsTable
+        caption="Campaigns"
+        columns={["Campaign", "Clicks"]}
+        rows={counts(stats.analytics.utm_campaigns, "None")}
+      />
+    </Page>
+  )
+}
+{
+  (profile.state === "not_found" || stats.state === "not_found") && (
+    <Page title="Profile not found">
+      <h1>Profile not found</h1>
+    </Page>
+  )
+}
+{
+  profile.state !== "not_found" &&
+    stats.state !== "not_found" &&
+    (profile.state === "unavailable" || stats.state === "unavailable") && (
+      <Page title="Page unavailable">
+        <h1>This page is unavailable. Try again shortly.</h1>
+      </Page>
+    )
+}
+
+<style>
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-top: var(--space-8);
+  }
+
+  .summary div {
+    flex: 1 1 var(--card-min);
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+  }
+
+  dt {
+    color: var(--text-muted);
+    font: var(--text-body-sm);
+  }
+
+  dd {
+    margin-top: var(--space-2);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+  }
+
+  .none {
+    margin-top: var(--space-4);
+    color: var(--text-muted);
+  }
+</style>

@@ -1,0 +1,34 @@
+{
+  "username": "example",
+  "total_clicks": 4,
+  "unique_visitors": 3,
+  "links": [
+    { "link_id": "featured-1", "title": "Featured offer", "clicks": 1, "unique_visitors": 1 },
+    { "link_id": "project-1", "title": "Project one", "clicks": 2, "unique_visitors": 1 },
+    { "link_id": "project-2", "title": "Project two", "clicks": 0, "unique_visitors": 0 },
+    { "link_id": "project-3", "title": "Project three", "clicks": 0, "unique_visitors": 0 },
+    { "link_id": "one", "title": "One", "clicks": 1, "unique_visitors": 1 },
+    { "link_id": "two", "title": "Two", "clicks": 0, "unique_visitors": 0 },
+    { "link_id": "three", "title": "Three", "clicks": 0, "unique_visitors": 0 },
+    { "link_id": "four", "title": "Four", "clicks": 0, "unique_visitors": 0 },
+    { "link_id": "five", "title": "Five", "clicks": 0, "unique_visitors": 0 }
+  ],
+  "referrers": [
+    { "value": "t.co", "clicks": 2 },
+    { "value": "news.example.com", "clicks": 1 },
+    { "value": null, "clicks": 1 }
+  ],
+  "utm_sources": [
+    { "value": "x", "clicks": 2 },
+    { "value": null, "clicks": 2 }
+  ],
+  "utm_mediums": [
+    { "value": "social", "clicks": 3 },
+    { "value": null, "clicks": 1 }
+  ],
+  "utm_campaigns": [
+    { "value": "launch", "clicks": 2 },
+    { "value": "spring", "clicks": 1 },
+    { "value": null, "clicks": 1 }
+  ]
+}
