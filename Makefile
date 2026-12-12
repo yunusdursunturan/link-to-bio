@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := check
 .PHONY: check check-web check-api dev dev-web dev-api
 
-# Page on http://127.0.0.1:8082/learnwithparam, API on 8083. Ctrl-C stops both.
+# Page on http://127.0.0.1:8082/yunus-turan, API on 8083. Ctrl-C stops both.
 dev:
 	cd web && bun install --frozen-lockfile
 	cd api && cargo build

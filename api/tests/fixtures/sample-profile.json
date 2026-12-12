@@ -1,0 +1,91 @@
+{
+  "username": "example",
+  "name": "Example Person",
+  "bio": "A sample bio for tests.",
+  "groups": [
+    {
+      "id": "featured",
+      "title": "Featured",
+      "layout": "featured",
+      "links": [
+        {
+          "id": "featured-1",
+          "title": "Featured offer",
+          "description": "Sample description.",
+          "price_usd": 1350,
+          "url": "https://example.com/featured-1"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "title": "Projects",
+      "layout": "cards",
+      "links": [
+        {
+          "id": "project-1",
+          "title": "Project one",
+          "description": "Sample description.",
+          "price_usd": 350,
+          "url": "https://example.com/project-1"
+        },
+        {
+          "id": "project-2",
+          "title": "Project two",
+          "description": "Sample description.",
+          "price_usd": 350,
+          "url": "https://example.com/project-2"
+        },
+        {
+          "id": "project-3",
+          "title": "Project three",
+          "description": "Sample description.",
+          "price_usd": 350,
+          "url": "https://example.com/project-3"
+        }
+      ]
+    },
+    {
+      "id": "social",
+      "title": "Find me online",
+      "layout": "pills",
+      "links": [
+        {
+          "id": "one",
+          "title": "One",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.com/one"
+        },
+        {
+          "id": "two",
+          "title": "Two",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.com/two"
+        },
+        {
+          "id": "three",
+          "title": "Three",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.com/three"
+        },
+        {
+          "id": "four",
+          "title": "Four",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.com/four"
+        },
+        {
+          "id": "five",
+          "title": "Five",
+          "description": null,
+          "price_usd": null,
+          "url": "https://example.com/five"
+        }
+      ]
+    }
+  ]
+}

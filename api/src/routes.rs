@@ -50,6 +50,7 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::profile::sample::SAMPLE;
 
     async fn get_json(path: &str) -> (StatusCode, Value) {
         let request = Request::get(path).body(Body::empty()).unwrap();
@@ -59,9 +60,12 @@ mod tests {
         (status, serde_json::from_slice(&body).unwrap())
     }
 
-    async fn groups() -> Vec<Value> {
-        let (_, profile) = get_json("/api/profiles/learnwithparam").await;
-        profile["groups"].as_array().unwrap().clone()
+    fn sample() -> Value {
+        serde_json::to_value(&SAMPLE).unwrap()
+    }
+
+    fn groups(profile: &Value) -> &Vec<Value> {
+        profile["groups"].as_array().unwrap()
     }
 
     fn links(group: &Value) -> &Vec<Value> {
@@ -72,52 +76,61 @@ mod tests {
     async fn a1_profile_matches_fixture() {
         let fixture: Value =
             serde_json::from_str(include_str!("../tests/fixtures/profile.json")).unwrap();
-        let (status, profile) = get_json("/api/profiles/learnwithparam").await;
+        let (status, profile) = get_json("/api/profiles/yunus-turan").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(profile, fixture);
     }
 
     #[tokio::test]
-    async fn a2_groups_are_in_order_with_expected_link_counts() {
-        let groups = groups().await;
-        let summary: Vec<_> = groups
+    async fn a2_shape_matches_the_sample_fixture_the_web_tests_use() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../tests/fixtures/sample-profile.json")).unwrap();
+        assert_eq!(sample(), fixture);
+        let summary: Vec<_> = groups(&fixture)
             .iter()
             .map(|group| (group["id"].as_str().unwrap(), links(group).len()))
             .collect();
-        assert_eq!(summary, [("buildcamp", 1), ("workshops", 3), ("social", 5)]);
+        assert_eq!(summary, [("featured", 1), ("projects", 3), ("social", 5)]);
     }
 
     #[tokio::test]
     async fn a3_link_ids_and_urls_are_unique_and_https() {
-        let groups = groups().await;
-        let (mut ids, mut urls) = (HashSet::new(), HashSet::new());
-        for link in groups.iter().flat_map(links) {
-            let url = link["url"].as_str().unwrap();
-            assert!(ids.insert(link["id"].as_str().unwrap()), "{link}");
-            assert!(urls.insert(url), "{link}");
-            let uri: Uri = url.parse().unwrap();
-            assert_eq!(uri.scheme_str(), Some("https"), "{link}");
-            assert!(uri.host().is_some(), "{link}");
+        let (_, real) = get_json("/api/profiles/yunus-turan").await;
+        for profile in [real, sample()] {
+            let (mut ids, mut urls) = (HashSet::new(), HashSet::new());
+            for link in groups(&profile).iter().flat_map(links) {
+                let url = link["url"].as_str().unwrap();
+                assert!(ids.insert(link["id"].as_str().unwrap()), "{link}");
+                assert!(urls.insert(url), "{link}");
+                let uri: Uri = url.parse().unwrap();
+                assert_eq!(uri.scheme_str(), Some("https"), "{link}");
+                assert!(uri.host().is_some(), "{link}");
+            }
         }
     }
 
     #[tokio::test]
     async fn a4_only_offers_have_a_description_and_price() {
-        for group in groups().await {
-            let is_offer = group["id"] != "social";
-            for link in links(&group) {
-                assert_eq!(link["description"].is_string(), is_offer, "{link}");
-                assert_eq!(link["price_usd"].is_u64(), is_offer, "{link}");
-                assert_eq!(link["description"].is_null(), !is_offer, "{link}");
-                assert_eq!(link["price_usd"].is_null(), !is_offer, "{link}");
+        let (_, real) = get_json("/api/profiles/yunus-turan").await;
+        for profile in [real, sample()] {
+            for group in groups(&profile) {
+                let is_offer = group["id"] != "social";
+                for link in links(group) {
+                    assert_eq!(link["description"].is_string(), is_offer, "{link}");
+                    assert_eq!(link["price_usd"].is_u64(), is_offer, "{link}");
+                    assert_eq!(link["description"].is_null(), !is_offer, "{link}");
+                    assert_eq!(link["price_usd"].is_null(), !is_offer, "{link}");
+                }
             }
         }
     }
 
     #[tokio::test]
     async fn a5_unknown_username_is_not_found() {
-        let (status, body) = get_json("/api/profiles/nobody").await;
-        assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body, json!({ "error": "profile_not_found" }));
+        for username in ["nobody", "learnwithparam"] {
+            let (status, body) = get_json(&format!("/api/profiles/{username}")).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{username}");
+            assert_eq!(body, json!({ "error": "profile_not_found" }));
+        }
     }
 }

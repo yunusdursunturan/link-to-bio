@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import fixture from "../../api/tests/fixtures/profile.json";
+import profile from "../../api/tests/fixtures/profile.json";
+import fixture from "../../api/tests/fixtures/sample-profile.json";
 
 // Builds the site and runs the real server against a stub API.
 const webDir = new URL("..", import.meta.url).pathname;
@@ -49,7 +50,7 @@ afterAll(async () => {
 
 async function load(handler: () => Response) {
   respond = handler;
-  const response = await fetch(`${origin}/learnwithparam`);
+  const response = await fetch(`${origin}/yunus-turan`);
   return { status: response.status, html: await response.text() };
 }
 
@@ -100,19 +101,19 @@ test("renders prices and descriptions only where they exist", async () => {
 
 test("sets the title and meta description and ships no JavaScript", async () => {
   const { html } = await load(() => Response.json(fixture));
-  expect((await select(html, "title"))[0]?.text).toBe("Yunus Turan | Links");
+  expect((await select(html, "title"))[0]?.text).toBe("Example Person | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
   expect(await select(html, "script")).toEqual([]);
 });
 
 test("does not render a group with no links", async () => {
-  const profile = structuredClone(fixture);
-  profile.groups[1]!.links = [];
-  const { html } = await load(() => Response.json(profile));
+  const copy = structuredClone(fixture);
+  copy.groups[1]!.links = [];
+  const { html } = await load(() => Response.json(copy));
   const headings = await select(html, "h2");
   expect(headings.map((heading) => heading.text)).toEqual([
-    "Buildcamp",
+    "Featured",
     "Find me online",
   ]);
 });
@@ -135,4 +136,14 @@ test("W5 API failure is a 503 page with no internal detail", async () => {
   );
   expect(html).not.toContain("secret");
   expect(html).not.toContain("API returned");
+});
+
+test("the real profile renders its name and bio with no groups or links", async () => {
+  const { status, html } = await load(() => Response.json(profile));
+  expect(status).toBe(200);
+  expect((await select(html, "title"))[0]?.text).toBe("Yunus Turan | Links");
+  expect((await select(html, "h1"))[0]?.text).toBe("Yunus Turan");
+  expect((await select(html, "main p"))[0]?.text).toBe("Yazılımcıyım.");
+  expect(await select(html, "section")).toEqual([]);
+  expect(await select(html, "main a")).toEqual([]);
 });

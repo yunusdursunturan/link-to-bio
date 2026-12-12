@@ -1,6 +1,14 @@
 # Spec 02: Personalization
 
-Status: draft, awaiting approval.
+Status: approved on 2026-12-12 with the owner's answers below. Links and avatar are deferred.
+
+## Decisions (from the owner)
+
+- Display name `Yunus Turan`. URL username is the slug `yunus-turan`, because a space cannot appear in a URL path.
+- Bio `Yazılımcıyım.` (the owner wrote "yazılımcıyım").
+- No avatar. `avatar_url` is therefore **not added** in this spec; it comes with the first avatar (no field before something needs it).
+- No links, cards or prices yet. The profile has `groups: []`, so the page shows only the name and bio. Price fields stay in the contract for later.
+- Tests that need groups, prices and descriptions use a generic sample profile (`api/tests/fixtures/sample-profile.json`, `example.com` URLs), which the Rust and web tests share. Real content lives in `api/tests/fixtures/profile.json`.
 
 ## Intent
 Replace Param Harrison's identity, offers and promotion with the owner's own, with no invented facts.

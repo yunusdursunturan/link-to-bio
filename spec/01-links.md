@@ -2,7 +2,7 @@
 
 One public page at `/learnwithparam` that shows Param's courses, workshops and social links in three groups.
 
-Status: approved on 2026-12-12. Prices and URLs checked against the live pages on 2026-12-12.
+Status: superseded by `spec/02-personalization.md` (the content below is no longer served; the page layout and behavior still apply). Originally approved on 2026-12-12. Prices and URLs checked against the live pages on 2026-12-12.
 
 ## Scope
 

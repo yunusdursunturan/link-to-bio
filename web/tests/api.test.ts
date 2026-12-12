@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import fixture from "../../api/tests/fixtures/profile.json";
+import profile from "../../api/tests/fixtures/profile.json";
+import fixture from "../../api/tests/fixtures/sample-profile.json";
 import { getProfile } from "../src/lib/api";
 import { formatPrice } from "../src/lib/price";
 
@@ -17,9 +18,17 @@ afterAll(() => {
 describe("getProfile", () => {
   test("W1 parses the API fixture without losing a field", async () => {
     respond = () => Response.json(fixture);
-    expect<unknown>(await getProfile("learnwithparam")).toEqual({
+    expect<unknown>(await getProfile("yunus-turan")).toEqual({
       state: "ok",
       profile: fixture,
+    });
+  });
+
+  test("W1 parses the real profile, which has no groups yet", async () => {
+    respond = () => Response.json(profile);
+    expect<unknown>(await getProfile("yunus-turan")).toEqual({
+      state: "ok",
+      profile,
     });
   });
 
@@ -53,14 +62,14 @@ describe("getProfile", () => {
     ["a script URL", () => Response.json(withUrl("javascript:alert(1)"))],
   ])("W2 maps %s to unavailable", async (_name, handler) => {
     respond = handler;
-    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+    expect((await getProfile("yunus-turan")).state).toBe("unavailable");
   });
 
   test("W2 maps a network failure to unavailable", async () => {
     const closed = Bun.serve({ port: 0, fetch: () => new Response() });
     process.env.API_URL = closed.url.href;
     await closed.stop(true);
-    expect((await getProfile("learnwithparam")).state).toBe("unavailable");
+    expect((await getProfile("yunus-turan")).state).toBe("unavailable");
   });
 });
 
