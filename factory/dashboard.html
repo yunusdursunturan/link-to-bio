@@ -112,6 +112,9 @@ h1 { font: var(--text-display-lg); letter-spacing: var(--text-display-lg-trackin
 .card .progress { display: grid; gap: var(--space-1); }
 .card .progress span, .card .ago { color: var(--text-muted); font: var(--text-label); }
 progress { width: 100%; height: var(--space-2); accent-color: var(--text-accent); }
+.card.needs-human progress { accent-color: var(--bg-canvas); }
+.card .roundno { font: var(--text-label); color: var(--text-muted); }
+.card.needs-human .roundno { color: var(--bg-canvas); }
 .card.needs-human .progress span, .card.needs-human .ago { color: var(--bg-canvas); }
 .card .reason { font: var(--text-body-sm); }
 .card a { color: var(--text-accent); font: var(--text-body-sm); }
@@ -138,6 +141,7 @@ dialog .summary { display: grid; gap: var(--space-2); padding-bottom: var(--spac
 dialog .summary dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); font: var(--text-body-sm); }
 dialog .summary dt { color: var(--text-muted); font: var(--text-label); }
 dialog .summary a { color: var(--text-accent); }
+dialog .summary h4 { color: var(--text-accent); font: var(--text-label); letter-spacing: var(--text-label-tracking); text-transform: uppercase; }
 dialog .timeline { padding-left: var(--space-6); font: var(--text-body-sm); }
 dialog pre { padding: var(--space-3); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-canvas); font: var(--text-body-sm); font-family: var(--font-mono); white-space: pre-wrap; }
 dialog button { padding: var(--space-2) var(--space-4); border: var(--border-width) solid var(--border-accent); border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-primary); font: var(--text-body-md); cursor: pointer; min-height: var(--touch-target); }
@@ -229,6 +233,10 @@ function roundRow(job, round, states) {
   return row;
 }
 
+function rounds(job) {
+  return Math.min(Math.max(Number.isInteger(job.round) ? job.round : 0, 0), 2);
+}
+
 function card(job) {
   const item = el("li");
   const article = el("article", "card" + (job.stage === "needs-human" ? " needs-human" : ""));
@@ -241,8 +249,8 @@ function card(job) {
   if (RISK[job.risk]) meta.append(el("span", "badge " + RISK[job.risk], RISK[job.risk]));
   article.append(open);
   if (typeof job.title === "string" && job.title) { const t = el("p", "title", job.title); t.title = job.title; article.append(t); }
+  if (rounds(job) >= 1) meta.append(el("span", "roundno", "Round " + rounds(job) + " of 2"));
   article.append(meta);
-  if ((job.round || 0) >= 1) meta.append(el("span", "", "Round " + job.round + " of 2"));
   if (STAGES.includes(job.stage)) {
     const p = stageProgress(job.stage);
     const wrap = el("div", "progress");
@@ -262,7 +270,7 @@ function card(job) {
     link.rel = "noopener noreferrer";
     article.append(link);
   }
-  for (let round = 1; round <= (job.round || 0); round++) {
+  for (let round = 1; round <= rounds(job); round++) {
     if (round === job.round) { article.append(roundRow(job, round, job.reviews || {})); continue; }
     const states = {};
     for (const [name] of REVIEWERS) states[name] = verdicts.get(job.id + "/" + round + "/" + name) || "PENDING";
@@ -327,7 +335,7 @@ function buildSummary(job) {
   block.replaceChildren();
   const box = el("section", "summary");
   const list = el("dl");
-  const rows = [["Title", job.title], ["Risk", job.risk], ["Branch", job.branch], ["Stage", job.stage], ["Round", (job.round || 0) >= 1 ? "Round " + job.round + " of 2" : null]];
+  const rows = [["Title", job.title], ["Risk", job.risk], ["Branch", job.branch], ["Stage", job.stage], ["Round", rounds(job) >= 1 ? "Round " + rounds(job) + " of 2" : null]];
   for (const [name, value] of rows) if (typeof value === "string" && value) list.append(el("dt", "", name), el("dd", "", value));
   if (typeof job.pr_url === "string" && job.pr_url.startsWith("https://")) {
     const link = el("a", "", "Pull request");
@@ -348,7 +356,7 @@ function buildSummary(job) {
     }
     box.append(ol);
   }
-  for (let round = 1; round <= (job.round || 0); round++) {
+  for (let round = 1; round <= rounds(job); round++) {
     const states = {};
     for (const [name] of REVIEWERS) states[name] = round === job.round ? (job.reviews || {})[name] : verdicts.get(job.id + "/" + round + "/" + name);
     box.append(roundRow(job, round, states));
@@ -363,7 +371,7 @@ async function showJob(job) {
   files.replaceChildren();
   buildSummary(job);
   const names = ["spec.md", "build.md"];
-  for (let round = 1; round <= (job.round || 0); round++) {
+  for (let round = 1; round <= rounds(job); round++) {
     for (const [name] of REVIEWERS) names.push("round-" + round + "/review-" + name + ".md");
     names.push("round-" + round + "/rework.md");
   }
