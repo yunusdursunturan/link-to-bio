@@ -38,15 +38,21 @@ const headingId = `group-${group.id}`;
 
   h2 {
     margin-bottom: var(--space-4);
-    color: var(--text-accent-dark);
-    font: var(--text-heading-md);
-    letter-spacing: var(--text-heading-md-tracking);
+    color: var(--text-accent);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+    text-transform: uppercase;
   }
 
   ul {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
     gap: var(--space-4);
     list-style: none;
+  }
+
+  .featured {
+    grid-template-columns: 1fr;
   }
 
   a {
@@ -54,36 +60,40 @@ const headingId = `group-${group.id}`;
     grid-template-columns: 1fr auto;
     gap: var(--space-2) var(--space-4);
     align-items: baseline;
+    height: 100%;
     padding: var(--space-5);
+    border: var(--border-width) solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    color: var(--text-on-light);
+    background: var(--bg-surface);
+    color: var(--text-primary);
     text-decoration: none;
     transition:
-      background-color var(--duration-fast) var(--ease-out-smooth),
-      color var(--duration-fast) var(--ease-out-smooth);
+      border-color var(--duration-fast) var(--ease-out-smooth),
+      background-color var(--duration-fast) var(--ease-out-smooth);
   }
 
-  .title,
-  .price {
+  .title {
     font: var(--text-heading-sm);
     letter-spacing: var(--text-heading-sm-tracking);
   }
 
   .price {
+    color: var(--text-accent);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
     white-space: nowrap;
   }
 
   p {
     grid-column: 1 / -1;
     color: var(--text-muted);
-    transition: color var(--duration-fast) var(--ease-out-smooth);
+    font: var(--text-body-sm);
   }
 
   .featured a {
     padding: var(--space-6);
-    border-radius: var(--radius-xl);
-    background: var(--accent-secondary);
+    border-color: var(--border-accent);
+    background: var(--bg-accent-soft);
   }
 
   .featured .title {
@@ -91,47 +101,28 @@ const headingId = `group-${group.id}`;
     letter-spacing: var(--text-display-lg-tracking);
   }
 
-  .featured .price {
-    color: var(--accent-deep);
-    font: var(--text-heading-md);
-    letter-spacing: var(--text-heading-md-tracking);
-  }
-
-  .featured p {
-    color: inherit;
-  }
-
   .pills {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: var(--space-3);
   }
 
   .pills a {
     display: flex;
     align-items: center;
+    height: auto;
     min-height: var(--touch-target);
     padding: var(--space-2) var(--space-5);
     border-radius: var(--radius-pill);
   }
 
   .pills .title {
-    font: var(--text-body-lg);
+    font: var(--text-body-md);
     letter-spacing: normal;
   }
 
   a:hover {
-    background: var(--accent-secondary);
-  }
-
-  /* Slate is not an approved pairing on lilac, and plum is not on white. */
-  a:hover :is(p, .price) {
-    color: inherit;
-  }
-
-  .featured a:hover {
-    background: var(--bg-elevated);
+    border-color: var(--border-accent);
   }
 
   a:focus-visible {
@@ -142,14 +133,14 @@ const headingId = `group-${group.id}`;
   @media (prefers-reduced-motion: no-preference) {
     a {
       transition:
+        border-color var(--duration-fast) var(--ease-out-smooth),
         background-color var(--duration-fast) var(--ease-out-smooth),
-        color var(--duration-fast) var(--ease-out-smooth),
         box-shadow var(--duration-base) var(--ease-out-smooth),
         transform var(--duration-base) var(--ease-out-smooth);
     }
 
     a:hover {
-      box-shadow: var(--shadow-crisp);
+      box-shadow: var(--shadow-soft);
       transform: var(--hover-lift);
     }
 
