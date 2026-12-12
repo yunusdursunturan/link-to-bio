@@ -1,3 +1,6 @@
+import { Glob } from "bun";
+import { buildShareLinks } from "../src/lib/share";
+import { qrData } from "../src/lib/qr";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import profile from "../../api/tests/fixtures/profile.json";
 import fixture from "../../api/tests/fixtures/sample-profile.json";
@@ -75,7 +78,7 @@ test("W4 renders the 9 links in order with href and rel", async () => {
   const { status, html } = await load(() => Response.json(fixture));
   expect(status).toBe(200);
 
-  const links = await select(html, "main a");
+  const links = await select(html, "section a");
   const expected = fixture.groups.flatMap<{ url: string }>((group) => group.links);
   expect(expected).toHaveLength(9);
   expect(links.map((link) => link.attrs.href)).toEqual(
@@ -89,29 +92,32 @@ test("W4 renders the 9 links in order with href and rel", async () => {
 
 test("renders prices and descriptions only where they exist", async () => {
   const { html } = await load(() => Response.json(fixture));
-  const prices = await select(html, "main .price");
+  const prices = await select(html, "section .price");
   expect(prices.map((price) => price.text)).toEqual([
     "$1,350",
     "$350",
     "$350",
     "$350",
   ]);
-  expect(await select(html, "main a p")).toHaveLength(4);
+  expect(await select(html, "section a p")).toHaveLength(4);
 });
 
-test("sets the title and meta description and ships no JavaScript", async () => {
+test("sets the title and meta description and ships no inline JavaScript", async () => {
   const { html } = await load(() => Response.json(fixture));
   expect((await select(html, "title"))[0]?.text).toBe("Example Person | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
-  expect(await select(html, "script")).toEqual([]);
+  // Only the small share-modal script, which has no QR encoder.
+  const scripts = await select(html, "script");
+  expect(scripts).toHaveLength(1);
+  expect(scripts[0]?.text).toContain("showModal");
 });
 
 test("does not render a group with no links", async () => {
   const copy = structuredClone(fixture);
   copy.groups[1]!.links = [];
   const { html } = await load(() => Response.json(copy));
-  const headings = await select(html, "h2");
+  const headings = await select(html, "section h2");
   expect(headings.map((heading) => heading.text)).toEqual([
     "Featured",
     "Find me online",
@@ -143,7 +149,53 @@ test("the real profile renders its name and bio with no groups or links", async 
   expect(status).toBe(200);
   expect((await select(html, "title"))[0]?.text).toBe("Yunus Turan | Links");
   expect((await select(html, "h1"))[0]?.text).toBe("Yunus Turan");
-  expect((await select(html, "main p"))[0]?.text).toBe("Yazılımcıyım.");
+  expect((await select(html, "p.bio"))[0]?.text).toBe("Yazılımcıyım.");
   expect(await select(html, "section")).toEqual([]);
-  expect(await select(html, "main a")).toEqual([]);
+  expect(await select(html, "section a")).toEqual([]);
+});
+
+test("C3 C4 C6 renders the share modal with the request origin", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const url = (await select(html, "[data-share-url]"))[0]?.text ?? "";
+  expect(new URL(url).pathname).toBe(`/${fixture.username}`);
+  expect(new URL(url).port).toBe(new URL(origin).port);
+  const links = buildShareLinks(url, fixture.name);
+  expect(html.indexOf(">Share</button>")).toBeLessThan(html.indexOf("<h1"));
+
+  const [dialog] = await select(html, "dialog");
+  expect(dialog?.attrs["aria-labelledby"]).toBe("share-heading");
+  expect((await select(html, "#share-heading"))[0]?.text).toBe("Share");
+  expect((await select(html, "[data-share-copy]"))[0]?.text).toBe("Copy link");
+  expect((await select(html, "[aria-live]"))[0]?.attrs["aria-live"]).toBe("polite");
+
+  const anchors = await select(html, "dialog ul a");
+  expect(anchors.map((a) => a.attrs.href?.replaceAll("&amp;", "&"))).toEqual([
+    links.x,
+    links.linkedin,
+    links.whatsapp,
+    links.email,
+  ]);
+  for (const a of anchors.slice(0, 3)) {
+    expect(a.attrs.target).toBe("_blank");
+    expect(a.attrs.rel).toContain("noopener");
+    expect(a.attrs.rel).toContain("noreferrer");
+  }
+  expect(anchors[3]?.attrs.target).toBeUndefined();
+
+  const [svg] = await select(html, "dialog svg");
+  expect(svg?.attrs["aria-label"]).toBe(`QR code for ${url}`);
+  // C5: the QR is the encoder's output for the same URL the page shows.
+  expect(html).toContain(`d="${qrData(url).d}"`);
+});
+
+test("C7 ships no QR encoder to the browser", async () => {
+  const files = [...new Glob("**/*.{js,mjs}").scanSync(`${webDir}dist/client`)];
+  for (const file of files) {
+    expect(await Bun.file(`${webDir}dist/client/${file}`).text()).not.toMatch(/uqr/i);
+  }
+});
+
+test("C11 not found has no share button", async () => {
+  const { html } = await load(() => Response.json({ error: "x" }, { status: 404 }));
+  expect(html).not.toContain("Share");
 });

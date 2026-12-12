@@ -1,4 +1,5 @@
 ---
+import ShareModal from "../components/ShareModal.astro";
 import LinkGroup from "../components/LinkGroup.astro";
 import Page from "../layouts/Page.astro";
 import { getProfile } from "../lib/api";
@@ -11,11 +12,15 @@ if (result.state === "not_found") {
   Astro.response.status = 503;
   console.error("Profile request failed:", result.cause);
 }
+
+const profileUrl =
+  result.state === "ok" ? new URL(`/${encodeURIComponent(result.profile.username)}`, Astro.url.origin).href : "";
 ---
 
 {
   result.state === "ok" && (
     <Page title={`${result.profile.name} | Links`} description={result.profile.bio}>
+      <ShareModal url={profileUrl} name={result.profile.name} />
       <h1>{result.profile.name}</h1>
       <p class="bio">{result.profile.bio}</p>
       {result.profile.groups
