@@ -1,17 +1,14 @@
 import { renderSVG } from "uqr";
 
-const escapeAttr = (value: string): string =>
-  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+export interface Qr {
+  viewBox: string;
+  d: string;
+}
 
-/** Server-side QR code as inline SVG that follows `currentColor`. */
-export function qrSvg(url: string): string {
-  const svg = renderSVG(url, {
-    blackColor: "currentColor",
-    whiteColor: "transparent",
-    border: 1,
-  });
-  return svg.replace(
-    "<svg ",
-    `<svg role="img" aria-label="${escapeAttr(`QR code for ${url}`)}" `,
-  );
+/** Server-side QR code data. The template builds the `<svg>`, so Astro escapes the label. */
+export function qrData(url: string): Qr {
+  const svg = renderSVG(url, { border: 1 });
+  const viewBox = svg.match(/viewBox="([\d. ]+)"/)?.[1] ?? "0 0 0 0";
+  const d = svg.match(/<path[^>]* d="([^"]*)"/)?.[1] ?? "";
+  return { viewBox, d };
 }

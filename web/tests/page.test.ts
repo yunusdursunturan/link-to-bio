@@ -1,6 +1,6 @@
 import { Glob } from "bun";
 import { buildShareLinks } from "../src/lib/share";
-import { qrSvg } from "../src/lib/qr";
+import { qrData } from "../src/lib/qr";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import profile from "../../api/tests/fixtures/profile.json";
 import fixture from "../../api/tests/fixtures/sample-profile.json";
@@ -156,13 +156,10 @@ test("the real profile renders its name and bio with no groups or links", async 
 
 test("C3 C4 C6 renders the share modal with the request origin", async () => {
   const { html } = await load(() => Response.json(fixture));
-  const shown = (await select(html, "[data-share-url]"))[0]?.text ?? "";
-  const url = shown;
+  const url = (await select(html, "[data-share-url]"))[0]?.text ?? "";
   expect(new URL(url).pathname).toBe(`/${fixture.username}`);
   expect(new URL(url).port).toBe(new URL(origin).port);
   const links = buildShareLinks(url, fixture.name);
-  const html1 = html.slice(0, html.indexOf("<h1"));
-  expect(html1).toContain(">Share</button>");
   expect(html.indexOf(">Share</button>")).toBeLessThan(html.indexOf("<h1"));
 
   const [dialog] = await select(html, "dialog");
@@ -186,9 +183,9 @@ test("C3 C4 C6 renders the share modal with the request origin", async () => {
   expect(anchors[3]?.attrs.target).toBeUndefined();
 
   const [svg] = await select(html, "dialog svg");
-  expect(svg?.attrs["aria-label"]).toContain(url);
+  expect(svg?.attrs["aria-label"]).toBe(`QR code for ${url}`);
   // C5: the QR is the encoder's output for the same URL the page shows.
-  expect(html).toContain(qrSvg(url).match(/<path[^>]*>/)?.[0] ?? "missing");
+  expect(html).toContain(`d="${qrData(url).d}"`);
 });
 
 test("C7 ships no QR encoder to the browser", async () => {

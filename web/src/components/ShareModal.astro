@@ -1,6 +1,6 @@
 ---
 import { buildShareLinks } from "../lib/share";
-import { qrSvg } from "../lib/qr";
+import { qrData } from "../lib/qr";
 
 interface Props {
   url: string;
@@ -10,8 +10,7 @@ interface Props {
 const { url, name } = Astro.props;
 const links = buildShareLinks(url, name);
 const external = { target: "_blank", rel: "noopener noreferrer" };
-// The SVG comes from the encoder and only holds numbers and the escaped label.
-const qr = qrSvg(url);
+const qr = qrData(url);
 ---
 
 <div class="share-bar">
@@ -19,6 +18,7 @@ const qr = qrSvg(url);
 </div>
 
 <dialog id="share-dialog" aria-labelledby="share-heading" data-share-dialog>
+  <div class="content">
   <div class="head">
     <h2 id="share-heading">Share</h2>
     <button type="button" class="pill" data-share-close>Close</button>
@@ -32,7 +32,12 @@ const qr = qrSvg(url);
     <li><a class="pill" href={links.whatsapp} {...external}>WhatsApp</a></li>
     <li><a class="pill" href={links.email}>Email</a></li>
   </ul>
-  <div class="qr" set:html={qr} />
+  <div class="qr">
+    <svg role="img" aria-label={`QR code for ${url}`} viewBox={qr.viewBox}>
+      <path fill="currentColor" d={qr.d}></path>
+    </svg>
+  </div>
+  </div>
 </dialog>
 
 <script>
@@ -52,7 +57,7 @@ const qr = qrSvg(url);
 
   opener?.addEventListener("click", () => dialog?.showModal());
   dialog?.querySelector("[data-share-close]")?.addEventListener("click", () => dialog.close());
-  // A click on the backdrop lands on the dialog element itself.
+  // The padding sits on the inner wrapper, so only a backdrop click targets the dialog itself.
   dialog?.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -87,9 +92,19 @@ const qr = qrSvg(url);
     font: var(--text-body-md);
     text-decoration: none;
     cursor: pointer;
-    transition:
-      border-color var(--duration-fast) var(--ease-out-smooth),
-      background-color var(--duration-fast) var(--ease-out-smooth);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pill {
+      transition:
+        border-color var(--duration-fast) var(--ease-out-smooth),
+        background-color var(--duration-fast) var(--ease-out-smooth),
+        transform var(--duration-base) var(--ease-out-smooth);
+    }
+
+    .pill:active {
+      transform: var(--press-scale);
+    }
   }
 
   .pill:hover {
@@ -104,17 +119,18 @@ const qr = qrSvg(url);
   dialog {
     width: min(calc(100% - 2 * var(--space-4)), var(--card-min));
     margin: auto;
-    padding: var(--space-6);
+    padding: 0;
     border: var(--border-width) solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--bg-canvas);
     color: var(--text-primary);
   }
 
-  dialog[open] {
+  .content {
     display: grid;
     gap: var(--space-4);
     justify-items: start;
+    padding: var(--space-6);
   }
 
   dialog::backdrop {
@@ -137,6 +153,7 @@ const qr = qrSvg(url);
   .url {
     color: var(--text-muted);
     font: var(--text-body-sm);
+    overflow-wrap: anywhere;
     user-select: all;
   }
 

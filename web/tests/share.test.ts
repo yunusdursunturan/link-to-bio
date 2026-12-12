@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { Glob } from "bun";
-import { qrSvg } from "../src/lib/qr";
+import { qrData } from "../src/lib/qr";
 import { buildShareLinks } from "../src/lib/share";
 
 const url = "https://example.com/yunus-turan";
@@ -30,11 +29,12 @@ test("C2 special characters cannot break out of a parameter", () => {
   expect(mail.searchParams.get("body")).toBe(url);
 });
 
-test("C5 the QR is labelled with and encodes the given URL", () => {
-  const svg = qrSvg(url);
-  expect(svg).toContain(`aria-label="QR code for ${url}"`);
-  expect(svg).not.toBe(qrSvg("https://example.com/other"));
-  expect(qrSvg(url)).toBe(svg);
+test("C5 the QR data comes from the given URL only", () => {
+  const qr = qrData(url);
+  expect(qr.d.startsWith("M")).toBe(true);
+  expect(qr.viewBox).toMatch(/^0 0 \d+ \d+$/);
+  expect(qr).not.toEqual(qrData("https://example.com/other"));
+  expect(qrData(url)).toEqual(qr);
 });
 
 test("C6 no hostname is hard-coded in share code", async () => {
@@ -47,5 +47,4 @@ test("C6 no hostname is hard-coded in share code", async () => {
 test("C9 uqr is the only new dependency", async () => {
   const pkg = await Bun.file(new URL("../package.json", import.meta.url)).json();
   expect(Object.keys(pkg.dependencies).sort()).toEqual(["@astrojs/node", "astro", "uqr"]);
-  expect(Array.from(new Glob("*").scanSync(new URL("..", import.meta.url).pathname)).length).toBeGreaterThan(0);
 });

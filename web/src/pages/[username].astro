@@ -14,7 +14,7 @@ if (result.state === "not_found") {
 }
 
 const profileUrl =
-  result.state === "ok" ? new URL(`/${result.profile.username}`, Astro.url.origin).href : "";
+  result.state === "ok" ? new URL(`/${encodeURIComponent(result.profile.username)}`, Astro.url.origin).href : "";
 ---
 
 {
