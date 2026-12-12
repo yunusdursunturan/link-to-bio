@@ -1,0 +1,111 @@
+---
+interface Props {
+  caption: string;
+  columns: string[];
+  rows: (string | number)[][];
+}
+
+const { caption, columns, rows } = Astro.props;
+---
+
+<section>
+  {
+    rows.length === 0 ? (
+      <>
+        <h2>{caption}</h2>
+        <p class="empty">No data yet.</p>
+      </>
+    ) : (
+      <div class="scroll" role="region" aria-label={caption} tabindex="0">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>{columns.map((column) => <th scope="col">{column}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr>
+                {row.map((cell) =>
+                  typeof cell === "number" ? <td class="num">{cell}</td> : <td>{cell}</td>,
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+</section>
+
+<style>
+  section {
+    margin-top: var(--space-8);
+  }
+
+  h2,
+  caption {
+    margin-bottom: var(--space-3);
+    color: var(--text-accent);
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .empty {
+    color: var(--text-muted);
+    font: var(--text-body-sm);
+  }
+
+  .scroll {
+    overflow-x: auto;
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+  }
+
+  .scroll:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  caption {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  th,
+  td {
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border-width) solid var(--border-subtle);
+    text-align: left;
+  }
+
+  th {
+    color: var(--text-muted);
+    font: var(--text-body-sm);
+  }
+
+  td {
+    font: var(--text-body-md);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .num,
+  th:not(:first-child) {
+    text-align: right;
+  }
+
+  .num {
+    font: var(--text-label);
+    letter-spacing: var(--text-label-tracking);
+    white-space: nowrap;
+  }
+</style>

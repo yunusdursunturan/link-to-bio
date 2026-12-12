@@ -44,18 +44,69 @@ export type ProfileResult =
   | { state: "not_found" }
   | { state: "unavailable"; cause: unknown };
 
+const countSchema = z.object({
+  value: z.string().nullable(),
+  clicks: z.number().int().nonnegative(),
+});
+
+const analyticsSchema = z.object({
+  username: z.string(),
+  total_clicks: z.number().int().nonnegative(),
+  unique_visitors: z.number().int().nonnegative(),
+  links: z.array(
+    z.object({
+      link_id: z.string(),
+      title: z.string(),
+      clicks: z.number().int().nonnegative(),
+      unique_visitors: z.number().int().nonnegative(),
+    }),
+  ),
+  referrers: z.array(countSchema),
+  utm_sources: z.array(countSchema),
+  utm_mediums: z.array(countSchema),
+  utm_campaigns: z.array(countSchema),
+});
+
+export type Analytics = z.infer<typeof analyticsSchema>;
+
+export type AnalyticsResult =
+  | { state: "ok"; analytics: Analytics }
+  | { state: "not_found" }
+  | { state: "unavailable"; cause: unknown };
+
 const TIMEOUT_MS = 5000;
 
+function apiBase(): string {
+  return process.env.API_URL ?? "http://127.0.0.1:8083";
+}
+
+/** Where the browser beacons clicks to. */
+export function clickEndpoint(): string {
+  return new URL("/api/click", apiBase()).href;
+}
+
 export async function getProfile(username: string): Promise<ProfileResult> {
-  const base = process.env.API_URL ?? "http://127.0.0.1:8083";
   try {
     const response = await fetch(
-      new URL(`/api/profiles/${encodeURIComponent(username)}`, base),
+      new URL(`/api/profiles/${encodeURIComponent(username)}`, apiBase()),
       { signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
     if (response.status === 404) return { state: "not_found" };
     if (!response.ok) throw new Error(`API returned ${response.status}`);
     return { state: "ok", profile: profileSchema.parse(await response.json()) };
+  } catch (cause) {
+    return { state: "unavailable", cause };
+  }
+}
+
+export async function getAnalytics(username: string): Promise<AnalyticsResult> {
+  try {
+    const url = new URL("/api/analytics", apiBase());
+    url.searchParams.set("username", username);
+    const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (response.status === 404) return { state: "not_found" };
+    if (!response.ok) throw new Error(`API returned ${response.status}`);
+    return { state: "ok", analytics: analyticsSchema.parse(await response.json()) };
   } catch (cause) {
     return { state: "unavailable", cause };
   }

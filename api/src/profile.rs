@@ -41,6 +41,10 @@ pub struct Link {
 }
 
 pub fn find(username: &str) -> Option<&'static Profile> {
+    #[cfg(test)]
+    if username == sample::SAMPLE.username {
+        return Some(&sample::SAMPLE);
+    }
     (username == YUNUS_TURAN.username).then_some(&YUNUS_TURAN)
 }
 
@@ -69,12 +73,7 @@ pub fn is_allowed_embed(url: &str) -> bool {
             .strip_prefix("/embed/")
             .is_some_and(|id| !id.is_empty()),
         "calendly.com" => path.len() > 1,
-        _ => {
-            path == "/embed"
-                && host
-                    .strip_suffix(".substack.com")
-                    .is_some_and(is_dns_label)
-        }
+        _ => path == "/embed" && host.strip_suffix(".substack.com").is_some_and(is_dns_label),
     }
 }
 

@@ -4,11 +4,12 @@ import { qrData } from "../src/lib/qr";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import profile from "../../api/tests/fixtures/profile.json";
 import fixture from "../../api/tests/fixtures/sample-profile.json";
+import analytics from "../../api/tests/fixtures/analytics.json";
 
 // Builds the site and runs the real server against a stub API.
 const webDir = new URL("..", import.meta.url).pathname;
-let respond: () => Response;
-const api = Bun.serve({ port: 0, fetch: () => respond() });
+let respond: (request: Request) => Response;
+const api = Bun.serve({ port: 0, fetch: (request) => respond(request) });
 let server: Bun.Subprocess | undefined;
 let origin = "";
 
@@ -51,7 +52,7 @@ afterAll(async () => {
   await api.stop(true);
 });
 
-async function load(handler: () => Response) {
+async function load(handler: (request: Request) => Response) {
   respond = handler;
   const response = await fetch(`${origin}/yunus-turan`);
   return { status: response.status, html: await response.text() };
@@ -109,10 +110,10 @@ test("sets the title and meta description and ships no inline JavaScript", async
   expect((await select(html, "title"))[0]?.text).toBe("Example Person | Links");
   const [meta] = await select(html, 'meta[name="description"]');
   expect(meta?.attrs.content).toBe(fixture.bio);
-  // Only the small share-modal script, which has no QR encoder.
+  // Only the small share-modal and click scripts, which have no QR encoder.
   const scripts = await select(html, "script");
-  expect(scripts).toHaveLength(1);
-  expect(scripts[0]?.text).toContain("showModal");
+  expect(scripts.length).toBeLessThanOrEqual(2);
+  expect(scripts.map((script) => script.text).join("")).toContain("showModal");
 });
 
 test("does not render a group with no links", async () => {
@@ -122,6 +123,7 @@ test("does not render a group with no links", async () => {
   const headings = await select(html, "section h2");
   expect(headings.map((heading) => heading.text)).toEqual([
     "Featured",
+    "Watch and book",
     "Find me online",
   ]);
 });
@@ -253,4 +255,75 @@ test("C13 never uses set:html", async () => {
   for (const file of new Glob("**/*").scanSync(`${webDir}src`)) {
     expect(await Bun.file(`${webDir}src/${file}`).text()).not.toContain("set:html");
   }
+});
+
+test("C17 every link anchor has its link id and the page names the click endpoint", async () => {
+  const { html } = await load(() => Response.json(fixture));
+  const anchors = await select(html, "section a");
+  const expected = fixture.groups
+    .filter((group) => group.layout !== "embed")
+    .flatMap<{ id: string; url: string }>((group) => group.links);
+  expect(anchors.map((a) => a.attrs["data-link-id"])).toEqual(expected.map((link) => link.id));
+  for (const { attrs } of anchors) {
+    expect(attrs.rel).toBe("noopener noreferrer nofollow ugc");
+  }
+  const [root] = await select(html, "[data-click-endpoint]");
+  expect(root?.attrs["data-click-endpoint"]).toBe(new URL("/api/click", api.url).href);
+  expect(root?.attrs["data-username"]).toBe(fixture.username);
+});
+
+async function loadStats(
+  stats: () => Response,
+  profileResponse: () => Response = () => Response.json(fixture),
+) {
+  respond = (request) =>
+    new URL(request.url).pathname === "/api/analytics" ? stats() : profileResponse();
+  const response = await fetch(`${origin}/${fixture.username}/stats`);
+  return { status: response.status, html: await response.text() };
+}
+
+test("C18 stats page renders the totals and five tables with no script", async () => {
+  const { status, html } = await loadStats(() => Response.json(analytics));
+  expect(status).toBe(200);
+  expect((await select(html, "title"))[0]?.text).toBe("Example Person | Stats");
+  expect((await select(html, "h1"))[0]?.text).toBe("Example Person | Stats");
+  const summary = (await select(html, ".summary dd")).map((dd) => dd.text);
+  expect(summary).toEqual([String(analytics.total_clicks), String(analytics.unique_visitors)]);
+  expect((await select(html, "caption")).map((c) => c.text)).toEqual([
+    "Links",
+    "Referrers",
+    "Sources",
+    "Mediums",
+    "Campaigns",
+  ]);
+  expect(await select(html, "table")).toHaveLength(5);
+  const headers = await select(html, "th");
+  expect(headers.length).toBeGreaterThan(5);
+  for (const th of headers) expect(th.attrs.scope).toBe("col");
+  expect(html).toContain(">Direct<");
+  expect(html).toContain(">None<");
+  expect(html).not.toContain("<script");
+  expect(html).not.toContain("No clicks yet.");
+});
+
+test("C19 stats page shows empty, not found and unavailable states", async () => {
+  const empty = { ...analytics, total_clicks: 0, unique_visitors: 0, referrers: [], utm_sources: [], utm_mediums: [], utm_campaigns: [], links: analytics.links.map((link) => ({ ...link, clicks: 0, unique_visitors: 0 })) };
+  const none = await loadStats(() => Response.json(empty));
+  expect(none.status).toBe(200);
+  expect(none.html).toContain("No clicks yet.");
+  expect(none.html).toContain("No data yet.");
+  expect(await select(none.html, "table")).toHaveLength(1);
+  expect(await select(none.html, "tbody tr")).toHaveLength(12);
+
+  const missing = await loadStats(
+    () => Response.json({ error: "profile_not_found" }, { status: 404 }),
+    () => Response.json({ error: "profile_not_found" }, { status: 404 }),
+  );
+  expect(missing.status).toBe(404);
+  expect((await select(missing.html, "h1"))[0]?.text).toBe("Profile not found");
+
+  const down = await loadStats(() => new Response("secret", { status: 500 }));
+  expect(down.status).toBe(503);
+  expect((await select(down.html, "h1"))[0]?.text).toBe("This page is unavailable. Try again shortly.");
+  expect(down.html).not.toContain("secret");
 });

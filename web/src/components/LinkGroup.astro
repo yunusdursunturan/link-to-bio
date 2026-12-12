@@ -49,7 +49,7 @@ const embeds =
         const price = formatPrice(link.price_usd);
         return (
           <li>
-            <a href={link.url} rel="noopener noreferrer nofollow ugc">
+            <a href={link.url} data-link-id={link.id} rel="noopener noreferrer nofollow ugc">
               <span class="title">{link.title}</span>
               {price && <span class="price">{price}</span>}
               {link.description && <p>{link.description}</p>}

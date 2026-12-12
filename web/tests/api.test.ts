@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import profile from "../../api/tests/fixtures/profile.json";
 import fixture from "../../api/tests/fixtures/sample-profile.json";
-import { getProfile } from "../src/lib/api";
+import analytics from "../../api/tests/fixtures/analytics.json";
+import { getAnalytics, getProfile } from "../src/lib/api";
 import { formatPrice } from "../src/lib/price";
 
 let respond: (request: Request) => Response;
@@ -77,4 +78,41 @@ test("W3 formats prices", () => {
   expect(formatPrice(350)).toBe("$350");
   expect(formatPrice(1350)).toBe("$1,350");
   expect(formatPrice(null)).toBeNull();
+});
+
+describe("getAnalytics", () => {
+  test("C16 parses the API fixture without losing a field", async () => {
+    respond = () => Response.json(analytics);
+    expect<unknown>(await getAnalytics("example")).toEqual({ state: "ok", analytics });
+  });
+
+  test("C16 maps 404 to not_found", async () => {
+    respond = () => Response.json({ error: "profile_not_found" }, { status: 404 });
+    expect<unknown>(await getAnalytics("nobody")).toEqual({ state: "not_found" });
+  });
+
+  test("C16 maps failures to unavailable", async () => {
+    const bad: (() => Response)[] = [
+      () => new Response("boom", { status: 500 }),
+      () => new Response("{not json"),
+      () => Response.json({ username: "example" }),
+    ];
+    for (const handler of bad) {
+      respond = handler;
+      expect((await getAnalytics("example")).state).toBe("unavailable");
+    }
+    process.env.API_URL = "http://127.0.0.1:1";
+    expect((await getAnalytics("example")).state).toBe("unavailable");
+  });
+
+  test("C16 encodes the username as a query value", async () => {
+    let query = "";
+    respond = (request) => {
+      query = new URL(request.url).search;
+      return Response.json({}, { status: 404 });
+    };
+    await getAnalytics("a&b");
+    expect(query).toBe("?username=a%26b");
+    expect(new URLSearchParams(query).get("username")).toBe("a&b");
+  });
 });
